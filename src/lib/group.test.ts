@@ -1,6 +1,15 @@
 import { expect } from 'chai';
 
-import { groupDevices, groupInfo, groupName, groupReachable, groupValues, layout, type DeviceGroup } from './group';
+import {
+    groupDevices,
+    groupInfo,
+    groupName,
+    groupReachable,
+    groupValues,
+    layout,
+    productId,
+    type DeviceGroup,
+} from './group';
 import { parseDevice, type HubDevice } from './mapping';
 
 function device(id: string, deviceType: string, attributes: Record<string, unknown>, more = {}): HubDevice {
@@ -51,16 +60,36 @@ describe('groupDevices', () => {
         expect(group.members.map(m => m.id)).to.deep.equal(['rel_3', 'rel_9', 'rel_10']);
     });
 
-    it('uses the relation ID for a single part too, and the own ID without a usable one', () => {
+    it('uses the relation ID for a single part too, and the own ID without its number when there is no usable one', () => {
         expect(one(device('rel_1', 'light', {}, rel)).id).to.equal('rel');
         for (const relationId of [undefined, null, '', 7, {}]) {
-            expect(one(device('a_1', 'light', {}, { relationId })).id, JSON.stringify(relationId)).to.equal('a_1');
+            expect(one(device('a_1', 'light', {}, { relationId })).id, JSON.stringify(relationId)).to.equal('a');
         }
     });
 
-    it('keeps devices without a relation ID apart, also when their IDs look related', () => {
-        expect(groupDevices([device('a_1', 'light', {}), device('a_2', 'light', {})])).to.have.length(2);
+    it('joins parts whose IDs differ only in the number, with or without a relation ID', () => {
+        const group = one(device('rel_1', 'outlet', { isOn: true }), device('rel_2', 'outlet', { isOn: false }, rel));
+        expect(group.id).to.equal('rel');
+        expect(paths(group)).to.deep.equal(['part1.isOn', 'part2.isOn']);
+        expect(groupDevices([device('a_1', 'light', {}), device('b_1', 'light', {})])).to.have.length(2);
         expect(groupDevices([])).to.deep.equal([]);
+    });
+
+    it('cuts only a number at the end of the ID, and never the whole ID', () => {
+        const cases = {
+            a_1: 'a',
+            a_10: 'a',
+            a_1_2: 'a_1',
+            a: 'a',
+            'a-1': 'a-1',
+            a1: 'a1',
+            a_: 'a_',
+            a_1b: 'a_1b',
+            _1: '_1',
+        };
+        for (const [raw, id] of Object.entries(cases)) {
+            expect(productId(raw), raw).to.equal(id);
+        }
     });
 });
 

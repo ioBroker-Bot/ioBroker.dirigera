@@ -93,6 +93,11 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
+### **WORK IN PROGRESS**
+
+- (typhosj) **Breaking:** The object IDs of all devices no longer end in a number such as `_1`; until now this applied only to devices that the hub marks as one product (reported in the forum)
+- (typhosj) The old objects of these devices are deleted, including settings such as history and room; scripts, aliases and visualizations need the new IDs
+
 ### 0.4.0 (2026-12-27)
 
 - (typhosj) "Find hub" prefers the IPv4 address of the hub and takes an IPv6 address only when the hub reports no other (reported in the forum)

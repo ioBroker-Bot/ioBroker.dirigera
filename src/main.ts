@@ -1,7 +1,16 @@
 import * as utils from '@iobroker/adapter-core';
 
 import { sanitizeHome } from './lib/diagnostics';
-import { groupDevices, groupInfo, groupName, groupReachable, groupValues, layout, type DeviceGroup } from './lib/group';
+import {
+    groupDevices,
+    groupInfo,
+    groupName,
+    groupReachable,
+    groupValues,
+    layout,
+    productId,
+    type DeviceGroup,
+} from './lib/group';
 import { discoverHub, errorText, loadClient, parseHost, withDeadline, type Timers } from './lib/hub';
 import {
     INFO_STATES,
@@ -242,7 +251,7 @@ class Dirigera extends utils.Adapter {
             return;
         }
         for (const id of removed) {
-            const oid = this.objectIds.get(id) ?? objectId(id);
+            const oid = this.objectIds.get(id) ?? objectId(productId(id));
             const group = this.devices.get(oid);
             // A product stays as long as the hub lists any of its parts.
             if (home.listed.has(id) || present.has(oid) || group?.members.some(part => home.listed?.has(part.id))) {
@@ -250,7 +259,7 @@ class Dirigera extends utils.Adapter {
             }
             const base = `devices.${oid}`;
             const object = await this.getObjectAsync(base);
-            if (object?.type !== 'device' || object.native?.id !== (group?.id ?? id)) {
+            if (object?.type !== 'device' || object.native?.id !== (group?.id ?? productId(id))) {
                 continue;
             }
             const protectedId = await this.deleteTree(oid, object);
@@ -262,7 +271,8 @@ class Dirigera extends utils.Adapter {
         }
     }
 
-    // Up to 0.2.0 every part of a product was a device of its own. Its states are now below the product.
+    // Up to 0.2.0 every part of a product was a device of its own, and up to 0.4.0 a device without a
+    // relation ID had the number of the part in its ID. Its states are now below the product.
     // Returns true when the old device is protected and stays.
     private async deleteReplaced(old: string, rawId: string, oid: string): Promise<boolean> {
         const object = await this.getObjectAsync(`devices.${old}`);
@@ -274,7 +284,7 @@ class Dirigera extends utils.Adapter {
             this.log.debug(`devices.${old} is replaced by devices.${oid} but kept: ${protectedId} is protected.`);
             return true;
         }
-        this.log.info(`devices.${old} is now part of devices.${oid}. Deleted devices.${old}.`);
+        this.log.info(`devices.${old} is replaced by devices.${oid}. Deleted devices.${old}.`);
         return false;
     }
 

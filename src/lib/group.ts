@@ -11,9 +11,9 @@ import {
     type Scalar,
 } from './mapping';
 
-/** One physical product: all hub devices that share a relation ID, or a single hub device without one. */
+/** One physical product: all hub devices that share a relation ID or the hub ID before the number. */
 export interface DeviceGroup {
-    /** Relation ID, or the raw hub ID of a device without one. */
+    /** Relation ID, or the hub ID without its number for a device without one. */
     id: string;
     /** At least one hub device, ordered by the number at the end of the ID. */
     members: HubDevice[];
@@ -45,7 +45,17 @@ export interface Layout {
 const SHARED: ReadonlySet<string> = new Set(['batteryPercentage']);
 
 /**
- * Groups the hub devices by physical product. Always by relation ID when there is one, also for a
+ * Hub ID without the number of the part at its end. The hub gives every device such a number, but
+ * not every device a relation ID.
+ *
+ * @param id Raw hub ID.
+ */
+export function productId(id: string): string {
+    return id.replace(/(?<=.)_\d+$/, '');
+}
+
+/**
+ * Groups the hub devices by physical product. Always without the number of the part, also for a
  * single part: the object ID must not depend on how many parts the hub lists at the moment.
  *
  * @param devices Validated devices.
@@ -53,7 +63,7 @@ const SHARED: ReadonlySet<string> = new Set(['batteryPercentage']);
 export function groupDevices(devices: readonly HubDevice[]): DeviceGroup[] {
     const groups = new Map<string, DeviceGroup>();
     for (const device of devices) {
-        const id = device.relationId || device.id;
+        const id = device.relationId || productId(device.id);
         const group = groups.get(id);
         if (group) {
             group.members.push(device);
