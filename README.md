@@ -93,7 +93,7 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.4.0 (2026-12-27)
 
 - (typhosj) "Find hub" prefers the IPv4 address of the hub and takes an IPv6 address only when the hub reports no other (reported in the forum)
 - (typhosj) The diagnostics file has a short hash in place of each serial number, to find out whether a device keeps its number when it is paired again (reported in the forum)
@@ -117,13 +117,6 @@ kWh, and which remotes report button presses.
 ### 0.1.2 (2026-12-09)
 
 - (typhosj) The device state `isReachable` is replaced by `unreachable` (true when the hub cannot reach the device), with the role the type detector expects; existing objects are converted on start
-
-### 0.1.1 (2026-12-09)
-
-- (typhosj) The hub certificate check can no longer be turned off from outside the adapter
-- (typhosj) The hints in the instance settings use the full width on every screen size
-- (typhosj) The instance settings and their messages are translated correctly into all eleven admin languages
-- (typhosj) Hub IDs with capital letters get object IDs in lower case, so no two differ only in case
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 
