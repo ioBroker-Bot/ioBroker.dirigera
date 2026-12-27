@@ -17,7 +17,8 @@ Node.js 22.12 or newer (the hub library is ESM-only and is loaded with `require(
 ## Setup
 
 1. Install the adapter and open the instance settings.
-2. Press **Find hub**, or enter the hub's IP address (your router lists it).
+2. Press **Find hub**, or enter the hub's IP address (your router lists it). Give the hub a fixed
+   IPv4 address in the router; an IPv6 address may change, and the adapter then loses the hub.
 3. Press **Pair with hub**, then press the action button on the underside of the hub within
    60 seconds.
 4. Save. `info.connection` turns true and the devices appear under `dirigera.0.devices`.
@@ -80,6 +81,10 @@ kWh, and which remotes report button presses.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### **WORK IN PROGRESS**
+
+- (typhosj) "Find hub" prefers the IPv4 address of the hub and takes an IPv6 address only when the hub reports no other (reported in the forum)
 
 ### 0.3.0 (2026-12-26)
 

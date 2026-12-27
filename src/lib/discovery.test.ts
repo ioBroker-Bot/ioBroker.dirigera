@@ -75,6 +75,54 @@ describe('discoverHub', () => {
         expect(clock.countTimers()).to.equal(0);
     });
 
+    const V6_ONLY = {
+        answers: [{ name: 'x._ihsp._tcp.local', type: 'PTR', data: 'x._ihsp._tcp.local' }],
+        additionals: [{ name: 'Hub.local', type: 'AAAA', data: 'fd00::20' }],
+    };
+
+    it('prefers an IPv4 address that arrives after an IPv6 one', async () => {
+        const pending = discoverHub(10_000, timers);
+        server.emit('response', V6_ONLY);
+        expect(server.query.lastCall.args[0]).to.deep.equal([{ name: 'Hub.local', type: 'A' }]);
+        // The answer to that question names only the host, not the service.
+        server.emit('response', { answers: [{ name: 'other.local', type: 'A', data: '10.0.0.1' }] });
+        server.emit('response', { answers: [{ name: 'hub.local.', type: 'A', data: '192.168.1.20' }] });
+        expect(await pending).to.equal('192.168.1.20');
+        expect(server.destroy.callCount).to.equal(1);
+        expect(clock.countTimers()).to.equal(0);
+    });
+
+    it('takes the IPv6 address when no IPv4 one follows, however often it is repeated', async () => {
+        const pending = discoverHub(10_000, timers);
+        server.emit('response', V6_ONLY);
+        await clock.tickAsync(1_500);
+        server.emit('response', V6_ONLY);
+        expect(server.query.callCount).to.equal(1);
+        await clock.tickAsync(500);
+        expect(await pending).to.equal('[fd00::20]');
+        expect(server.destroy.callCount).to.equal(1);
+        expect(clock.countTimers()).to.equal(0);
+    });
+
+    it('takes the IPv6 address when the search ends while waiting for IPv4', async () => {
+        const pending = discoverHub(10_000, timers);
+        await clock.tickAsync(9_500);
+        server.emit('response', V6_ONLY);
+        await clock.tickAsync(500);
+        expect(await pending).to.equal('[fd00::20]');
+        expect(clock.countTimers()).to.equal(0);
+    });
+
+    it('clears both timers when cancelled while waiting for IPv4', async () => {
+        const controller = new AbortController();
+        const pending = discoverHub(10_000, timers, controller.signal);
+        const check = expect(pending).to.be.rejectedWith('Discovery cancelled');
+        server.emit('response', V6_ONLY);
+        controller.abort();
+        await check;
+        expect(clock.countTimers()).to.equal(0);
+    });
+
     it('ignores an unrelated response and times out', async () => {
         const pending = discoverHub(10_000, timers);
         const check = expect(pending).to.be.rejectedWith('No hub answered within 10 s');

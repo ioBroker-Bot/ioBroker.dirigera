@@ -205,6 +205,13 @@ export class CommandQueue {
 
 const SERVICE = '_ihsp._tcp.local';
 
+/** Time to wait for the hub's IPv4 address once it has answered with an IPv6 one only. */
+const IPV4_WAIT_MS = 2_000;
+
+function hostName(value: unknown): string | undefined {
+    return typeof value === 'string' && value ? value.replace(/\.$/, '').toLowerCase() : undefined;
+}
+
 function records(response: Record<string, unknown>): Record<string, unknown>[] {
     return [response.answers, response.additionals]
         .flatMap(list => (Array.isArray(list) ? list : []))
@@ -212,18 +219,21 @@ function records(response: Record<string, unknown>): Record<string, unknown>[] {
 }
 
 /**
- * The hub's address from an mDNS response, only if the response is about the DIRIGERA service.
+ * The hub's address from an mDNS response, only if the response is about the DIRIGERA service or
+ * about the hub's host name.
  *
  * @param response Parsed mDNS response; anything else is malformed.
+ * @param host Host name of the hub, when an earlier response has given it.
  */
-export function ipFromMdnsResponse(response: unknown): string | undefined {
+export function ipFromMdnsResponse(response: unknown, host?: string): string | undefined {
     if (typeof response !== 'object' || response === null || Array.isArray(response)) {
         return undefined;
     }
     const all = records(response as Record<string, unknown>);
     const mentions = (value: unknown): boolean =>
         typeof value === 'string' && value.replace(/\.$/, '').endsWith(SERVICE);
-    if (!all.some(r => mentions(r.name) || mentions(r.data))) {
+    const known = hostName(host);
+    if (!all.some(r => mentions(r.name) || mentions(r.data) || (known && hostName(r.name) === known))) {
         return undefined;
     }
     const v4 = all.find(r => r.type === 'A' && typeof r.data === 'string' && isIP(r.data) === 4);
@@ -243,7 +253,8 @@ export function ipFromMdnsResponse(response: unknown): string | undefined {
 }
 
 /**
- * Finds the hub by mDNS (`_ihsp._tcp`), as the library does internally.
+ * Finds the hub by mDNS (`_ihsp._tcp`), as the library does internally. Prefers IPv4: a router can
+ * keep that address fixed, while an IPv6 address may change and break the saved setting.
  *
  * @param timeoutMs Time to wait for an answer, in milliseconds.
  * @param timers Timer functions of the adapter.
@@ -254,12 +265,16 @@ export function discoverHub(timeoutMs: number, timers: Timers, signal?: AbortSig
     return new Promise((resolve, reject) => {
         let done = false;
         let handle: unknown = undefined;
+        let ipv4Wait: unknown = undefined;
+        let ipv6: string | undefined;
+        let host: string | undefined;
         const finish = (error: Error | undefined, ip?: string): void => {
             if (done) {
                 return;
             }
             done = true;
             timers.clear(handle);
+            timers.clear(ipv4Wait);
             server.destroy();
             if (error) {
                 reject(error);
@@ -268,11 +283,30 @@ export function discoverHub(timeoutMs: number, timers: Timers, signal?: AbortSig
             }
         };
         signal?.addEventListener('abort', () => finish(new Error('Discovery cancelled')), { once: true });
-        handle = timers.set(() => finish(new Error(`No hub answered within ${timeoutMs / 1000} s`)), timeoutMs);
+        handle = timers.set(
+            () => finish(ipv6 ? undefined : new Error(`No hub answered within ${timeoutMs / 1000} s`), ipv6),
+            timeoutMs,
+        );
         server.on('response', response => {
-            const ip = ipFromMdnsResponse(response);
-            if (ip) {
+            const ip = ipFromMdnsResponse(response, host);
+            if (!ip || done) {
+                return;
+            }
+            if (!ip.startsWith('[')) {
                 finish(undefined, ip);
+                return;
+            }
+            if (ipv6) {
+                return;
+            }
+            ipv6 = ip;
+            ipv4Wait = timers.set(() => finish(undefined, ip), IPV4_WAIT_MS);
+            const name = records(response as Record<string, unknown>).find(
+                r => r.type === 'AAAA' && `[${String(r.data)}]` === ip,
+            )?.name;
+            if (typeof name === 'string' && name) {
+                host = name;
+                server.query([{ name, type: 'A' }]);
             }
         });
         server.on('ready', () =>
