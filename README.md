@@ -9,6 +9,16 @@ scenes and remote button presses appear as states. No cloud, no IKEA account, no
 > This adapter is not made or endorsed by IKEA. The hub's local API is not documented by IKEA; a
 > hub firmware update could change it.
 
+## Why not Matter?
+
+ioBroker can also reach the hub over Matter. This adapter has two advantages:
+
+- **Pair once.** The hub's Matter bridge passes on only the Zigbee devices. Every Matter device
+  paired to the hub has to be shared with ioBroker one by one, each with its own pairing code. This
+  adapter pairs with the hub once and then has all devices.
+- **Same view as the IKEA app.** The adapter reads the data the hub itself holds, so devices, rooms
+  and values match the app. Scenes are included.
+
 ## Requirements
 
 Node.js 22.12 or newer (the hub library is ESM-only and is loaded with `require()`), js-controller
@@ -87,6 +97,7 @@ kWh, and which remotes report button presses.
 
 - (typhosj) "Find hub" prefers the IPv4 address of the hub and takes an IPv6 address only when the hub reports no other (reported in the forum)
 - (typhosj) The diagnostics file has a short hash in place of each serial number, to find out whether a device keeps its number when it is paired again (reported in the forum)
+- (typhosj) README: advantages over connecting the hub through Matter (reported in the forum)
 
 ### 0.3.0 (2026-12-26)
 
