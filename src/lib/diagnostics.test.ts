@@ -127,6 +127,18 @@ describe('sanitizeHome', () => {
         expect(out).to.include('"lightLevel":40');
     });
 
+    it('replaces a serial number by a short hash that is the same in every file', () => {
+        const hashOf = (attributes: Record<string, unknown>): unknown =>
+            (sanitizeHome({ attributes }) as { attributes: Record<string, unknown> }).attributes.serialHash;
+        const hash = hashOf({ serialNumber: 'ABC123' });
+        expect(hash).to.match(/^[0-9a-f]{4}$/);
+        expect(hashOf({ serialNumber: 'ABC123', customName: 'renamed' })).to.equal(hash);
+        expect(hashOf({ serialNumber: 'ABC124' })).to.not.equal(hash);
+        for (const invalid of ['', '  ', 0, null, undefined, {}, ['ABC123']]) {
+            expect(sanitizeHome({ serialNumber: invalid }), JSON.stringify(invalid)).to.deep.equal({});
+        }
+    });
+
     it('drops speaker playback data and aliases button labels', () => {
         const raw = {
             devices: [

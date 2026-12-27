@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { isRecord } from './mapping';
 
 /**
@@ -48,6 +50,17 @@ function removed(key: string, value: unknown): boolean {
     return REMOVED.has(n) || SECRET_KEY.test(n) || (typeof value === 'string' && MATTER_PAYLOAD.test(value));
 }
 
+/**
+ * Shows whether two files hold the same serial number, for example before and after a device is
+ * paired again. Only 16 bits are kept on purpose: many serial numbers share each value, so the
+ * original cannot be worked out from it. Known limit: two devices can have the same hash by chance.
+ *
+ * @param serial Serial number from the hub.
+ */
+function serialHash(serial: string): string {
+    return createHash('sha256').update(serial).digest('hex').slice(0, 4);
+}
+
 /** Name keys replaced by aliases (normalized): user-given names and labels. */
 const NAMES = new Set(['customName', 'name', 'title', 'switchLabel'].map(normal));
 
@@ -90,6 +103,9 @@ export function sanitizeHome(raw: unknown): unknown {
         const own = typeof value.deviceType === 'string' ? value.deviceType : prefix;
         const out: Record<string, unknown> = {};
         for (const [key, child] of Object.entries(value)) {
+            if (normal(key) === 'serialnumber' && typeof child === 'string' && child.trim()) {
+                out.serialHash = serialHash(child.trim());
+            }
             if (removed(key, child)) {
                 continue;
             }

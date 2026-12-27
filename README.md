@@ -69,7 +69,8 @@ The adapter was developed without a hub of its own, against recorded data. If a 
 shows wrong values or a command does nothing: press **Create diagnostics file** in the instance
 settings, download `diagnostics.json` under Admin → Files → `dirigera.0`, and attach it to a
 [GitHub issue](https://github.com/typhosj/ioBroker.dirigera/issues). The adapter replaces names and
-removes pairing codes, serial numbers, location, media and user data. Look through the file before
+removes pairing codes, serial numbers, location, media and user data. A serial number leaves a
+four-character `serialHash`, which shows whether a device kept its number after pairing again. Look through the file before
 you post it, and delete it under Files afterwards: anyone with access to the ioBroker files can read it.
 
 Wanted in particular: whether blinds move in the right direction, whether energy values are in
@@ -85,6 +86,7 @@ kWh, and which remotes report button presses.
 ### **WORK IN PROGRESS**
 
 - (typhosj) "Find hub" prefers the IPv4 address of the hub and takes an IPv6 address only when the hub reports no other (reported in the forum)
+- (typhosj) The diagnostics file has a short hash in place of each serial number, to find out whether a device keeps its number when it is paired again (reported in the forum)
 
 ### 0.3.0 (2026-12-26)
 
