@@ -39,9 +39,10 @@ export interface SessionHost {
     readonly log: Pick<ioBroker.Logger, 'debug' | 'info' | 'warn' | 'error'>;
     /**
      * Writes a validated hub snapshot to objects and states. `removed` holds the raw IDs of devices
-     * the hub reported as removed before this snapshot was read.
+     * the hub reported as removed before this snapshot was read. Resolves true when the hub must be
+     * read again to decide about a device; the host limits how often.
      */
-    sync(home: HubHome, removed: ReadonlySet<string>): Promise<void>;
+    sync(home: HubHome, removed: ReadonlySet<string>): Promise<boolean>;
     /** Applies one hub event; resolves false when the device is unknown and the hub must be re-read. */
     apply(event: AppliedEvent): Promise<boolean>;
     /** Mirrors the connection state into `info.connection`; must not reject. */
@@ -214,7 +215,9 @@ export class HubSession {
             return;
         }
         const home = parseHome(raw);
-        await this.host.sync(home, removed);
+        if (await this.host.sync(home, removed)) {
+            this.scheduleReload();
+        }
         this.settleRemovals(home, removed);
     }
 

@@ -9,5 +9,5 @@
     "Pair with hub": "Emparelhar com o hub",
     "Paired": "Emparelhado",
     "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Pressione \"Emparelhar com o hub\" e, em até 60 segundos, pressione o botão de ação na parte inferior do hub. Depois, salve as configurações.",
-    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "Quando você remove um dispositivo do hub com o adaptador conectado, seus objetos são excluídos, incluindo configurações como histórico e sala. Desligado: eles são mantidos e marcados como inacessíveis."
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable. Turn this off before you pair a device with the hub again, or its objects may be lost.": "Quando você remove um dispositivo do hub com o adaptador conectado, seus objetos são excluídos, incluindo configurações como histórico e sala. Desligado: eles são mantidos e marcados como inacessíveis. Desative esta opção antes de emparelhar novamente um dispositivo com o hub; caso contrário, seus objetos podem ser perdidos."
 }

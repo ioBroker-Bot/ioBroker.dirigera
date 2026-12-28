@@ -9,5 +9,5 @@
     "Pair with hub": "Sparuj z hubem",
     "Paired": "Sparowano",
     "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Naciśnij „Sparuj z hubem”, a następnie w ciągu 60 sekund naciśnij przycisk akcji na spodzie huba. Potem zapisz ustawienia.",
-    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "Gdy usuniesz urządzenie z huba, a adapter jest połączony, jego obiekty zostaną usunięte wraz z ustawieniami, takimi jak historia i pokój. Wyłączone: obiekty zostają i są oznaczane jako nieosiągalne."
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable. Turn this off before you pair a device with the hub again, or its objects may be lost.": "Gdy usuniesz urządzenie z huba, a adapter jest połączony, jego obiekty zostaną usunięte wraz z ustawieniami, takimi jak historia i pokój. Wyłączone: obiekty zostają i są oznaczane jako nieosiągalne. Wyłącz tę opcję przed ponownym sparowaniem urządzenia z hubem, w przeciwnym razie jego obiekty mogą zostać utracone."
 }

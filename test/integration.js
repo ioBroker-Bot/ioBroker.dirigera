@@ -114,7 +114,7 @@ tests.integration(path.join(__dirname, '..'), {
                 await waitFor(async () => hub.requests.some(r => r.method === 'POST' && r.url === '/v1/scenes/scene-0001/trigger'), x => x, 5_000);
 
                 // A new device arrives: the adapter re-reads /home and creates it.
-                home.devices.push({ ...home.devices[0], id: 'new-device_1', attributes: { ...home.devices[0].attributes, customName: 'New lamp' } });
+                home.devices.push({ ...home.devices[0], id: 'new-device_1', attributes: { ...home.devices[0].attributes, customName: 'New lamp', serialNumber: 'NEW001' } });
                 hub.emit({ type: 'deviceAdded', data: { id: 'new-device_1' } });
                 await waitFor(() => getObject('dirigera.0.devices.new-device'), o => o && o.common.name === 'New lamp', 10_000);
 
@@ -214,6 +214,77 @@ tests.integration(path.join(__dirname, '..'), {
                 await waitFor(() => read('devices.gone.unreachable'), s => s && s.val === false, 10_000);
                 await call(harness.states.setState.bind(harness.states), 'dirigera.0.devices.gone.lightLevel', { val: 33, ack: false });
                 await waitFor(async () => hub.requests.some(r => r.method === 'PATCH' && r.url.includes('gone_1')), x => x, 10_000);
+            });
+        });
+
+        suite('devices paired again', getHarness => {
+            let hub;
+            let home;
+            const lamp = (id, serialNumber) => ({
+                ...home.devices[0], id, attributes: { ...home.devices[0].attributes, customName: id, serialNumber },
+            });
+            before(async () => {
+                home = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home.json'), 'utf8'));
+                home.devices.push(lamp('a-old_1', 'SER-A'), lamp('b-old_1', 'SER-B'), lamp('c-new_1', 'SER-C'), lamp('d-old_1', 'SER-D'));
+                hub = await startMockHub(home, TOKEN);
+            });
+            after(async () => {
+                await hub.close();
+            });
+
+            it('keep their objects and take commands and events under the new hub ID', async function () {
+                this.timeout(90_000);
+                const harness = getHarness();
+                const object = id => call(harness.objects.getObject.bind(harness.objects), `dirigera.0.devices.${id}`);
+                const setObject = (id, obj) => call(harness.objects.setObject.bind(harness.objects), `dirigera.0.devices.${id}`, obj);
+                const read = id => call(harness.states.getState.bind(harness.states), `dirigera.0.${id}`);
+                await harness.changeAdapterConfig('dirigera', {
+                    native: { host: '127.0.0.1', token: TOKEN, removeDeletedDevices: true },
+                });
+                // c was paired again before this start: its object has the earlier ID, native the current one.
+                await setObject('c-old', { type: 'device', common: { name: 'c' }, native: { id: 'c-new' } });
+                // d has the objects of 0.4.0, without a serial number.
+                await setObject('d-old', { type: 'device', common: { name: 'd' }, native: { id: 'd-old', deviceType: 'light' } });
+                await harness.startAdapterAndWait(false, ADAPTER_ENV);
+                await waitFor(() => read('info.connection'), s => s && s.val === true, 20_000);
+                expect(await object('c-new')).to.equal(null);
+                expect((await read('devices.c-old.unreachable')).val).to.equal(false);
+                expect((await object('d-old')).native).to.deep.include({ id: 'd-old', serialNumber: 'SER-D', model: home.devices[0].attributes.model });
+                expect((await read('devices.a-old.info.serialNumber')).val).to.equal('SER-A');
+
+                // A setting of the user must survive.
+                const level = await object('a-old.lightLevel');
+                level.common.custom = { 'history.0': { enabled: true } };
+                await setObject('a-old.lightLevel', level);
+
+                // Replaced within one snapshot, removal reported.
+                home.devices = home.devices.filter(d => d.id !== 'a-old_1');
+                home.devices.push(lamp('a-new_1', 'SER-A'));
+                hub.emit({ type: 'deviceRemoved', data: { id: 'a-old_1' } });
+                hub.emit({ type: 'deviceAdded', data: { id: 'a-new_1' } });
+                await waitFor(() => object('a-old'), o => o && o.native.id === 'a-new', 10_000);
+                await waitFor(() => read('devices.a-old.unreachable'), s => s && s.val === false, 10_000);
+                expect(await object('a-new')).to.equal(null);
+                expect((await object('a-old.lightLevel')).common.custom).to.deep.equal({ 'history.0': { enabled: true } });
+                await call(harness.states.setState.bind(harness.states), 'dirigera.0.devices.a-old.lightLevel', { val: 33, ack: false });
+                await waitFor(() => read('devices.a-old.lightLevel'), s => s && s.val === 33 && s.ack === true, 10_000);
+                expect(hub.requests.filter(r => r.method === 'PATCH').map(r => r.url.split('/').pop())).to.deep.equal(['a-new_1']);
+
+                // Both listed for a moment: no second device is created.
+                home.devices.push(lamp('b-new_1', 'SER-B'));
+                hub.emit({ type: 'deviceAdded', data: { id: 'b-new_1' } });
+                await sleep(3_000);
+                expect(await object('b-new')).to.equal(null);
+                home.devices = home.devices.filter(d => d.id !== 'b-old_1');
+                hub.emit({ type: 'deviceRemoved', data: { id: 'b-old_1' } });
+                await waitFor(() => object('b-old'), o => o && o.native.id === 'b-new', 10_000);
+                expect(await object('b-new')).to.equal(null);
+
+                // Both listed for good: two devices that share a number.
+                home.devices.push(lamp('d-new_1', 'SER-D'));
+                hub.emit({ type: 'deviceAdded', data: { id: 'd-new_1' } });
+                await waitFor(() => object('d-new'), o => o && o.native.id === 'd-new', 20_000);
+                expect((await object('d-old')).native.id).to.equal('d-old');
             });
         });
 

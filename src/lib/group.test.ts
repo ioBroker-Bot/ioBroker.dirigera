@@ -6,9 +6,12 @@ import {
     groupName,
     groupReachable,
     groupValues,
+    groupSerial,
     layout,
+    placeGroups,
     productId,
     type DeviceGroup,
+    type KnownDevice,
 } from './group';
 import { parseDevice, type HubDevice } from './mapping';
 
@@ -170,6 +173,7 @@ describe('group values', () => {
             room: 'Hall',
             lastSeen: '2026-12-02T00:00:00.000Z',
             otaStatus: null,
+            serialNumber: null,
         });
     });
 
@@ -187,5 +191,105 @@ describe('group values', () => {
     it('ignores the battery value of the other parts', () => {
         expect(groupValues(remote()).get('batteryPercentage')).to.equal(80);
         expect(groupValues(remote(), { id: 'rel_2', attributes: { batteryPercentage: 5 } }).size).to.equal(0);
+    });
+});
+
+describe('groupSerial', () => {
+    it('takes the number the parts agree on', () => {
+        const group = one(
+            device('rel_1', 'outlet', { serialNumber: ' S1 ' }, rel),
+            device('rel_2', 'electricalSensor', { serialNumber: 'S1' }, rel),
+            device('rel_3', 'electricalSensor', {}, rel),
+        );
+        expect(groupSerial(group)).to.equal('S1');
+    });
+
+    it('is empty when the parts disagree or the number is unusable', () => {
+        const mixed = one(
+            device('rel_1', 'outlet', { serialNumber: 'S1' }, rel),
+            device('rel_2', 'outlet', { serialNumber: 'S2' }, rel),
+        );
+        expect(groupSerial(mixed)).to.equal('');
+        for (const serialNumber of [undefined, null, '', '   ', '\n', 0, 7, true, {}, ['S1']]) {
+            expect(groupSerial(one(device('a_1', 'light', { serialNumber }))), JSON.stringify(serialNumber)).to.equal(
+                '',
+            );
+        }
+    });
+});
+
+describe('placeGroups', () => {
+    const sensor = (id: string, serialNumber: unknown = 'S1', model = 'M1'): HubDevice =>
+        device(id, 'openCloseSensor', { serialNumber, model });
+    const known = (oid: string, more: Partial<KnownDevice> = {}): KnownDevice => ({
+        oid,
+        id: oid,
+        serial: 'S1',
+        model: 'M1',
+        ...more,
+    });
+    const place = (
+        devices: HubDevice[],
+        objects: KnownDevice[],
+        listed: ReadonlySet<string> | undefined = new Set(devices.map(d => d.id)),
+    ): string[] => placeGroups(groupDevices(devices), objects, listed).map(p => `${p.group.id} ${p.kind} ${p.oid}`);
+
+    it('creates an unknown device under its own ID', () => {
+        expect(place([sensor('new_1')], [])).to.deep.equal(['new new new']);
+    });
+
+    it('finds a device by its hub ID, also below the object of an earlier hub ID', () => {
+        expect(place([sensor('new_1')], [known('old', { id: 'new' })])).to.deep.equal(['new known old']);
+        expect(place([sensor('new_1')], [known('old', { id: 'new' }), known('new')])).to.deep.equal(['new known new']);
+    });
+
+    it('takes over the object of a device paired again', () => {
+        expect(
+            place([sensor('new_1'), sensor('b_1', 'S2')], [known('old'), known('b', { serial: 'S2' })]),
+        ).to.deep.equal(['new takeover old', 'b known b']);
+    });
+
+    it('needs a serial number and the same model', () => {
+        for (const serial of [undefined, null, '', ' ', 7]) {
+            expect(
+                place(
+                    [device('new_1', 'light', { serialNumber: serial, model: 'M1' })],
+                    [known('old', { serial: '' })],
+                ),
+            ).to.deep.equal(['new new new']);
+        }
+        expect(place([sensor('new_1', 'S1', 'M2')], [known('old')])).to.deep.equal(['new new new']);
+        expect(place([sensor('new_1', 'S1', '')], [known('old', { model: '' })])).to.deep.equal(['new new new']);
+        expect(place([sensor('new_1', 's1')], [known('old')])).to.deep.equal(['new new new']);
+    });
+
+    it('takes nothing over when the serial number is ambiguous', () => {
+        expect(place([sensor('new_1')], [known('a'), known('b')])).to.deep.equal(['new new new']);
+        expect(place([sensor('x_1'), sensor('y_1')], [known('old')])).to.deep.equal(['x new x', 'y new y']);
+        // One of two relays with the same number is gone, the other is still listed.
+        expect(place([sensor('b_1'), sensor('new_1')], [known('a'), known('b')])).to.deep.equal([
+            'b known b',
+            'new new new',
+        ]);
+    });
+
+    it('waits while the hub still lists the earlier device or proves nothing', () => {
+        expect(place([sensor('old_1'), sensor('new_1')], [known('old')])).to.deep.equal([
+            'old known old',
+            'new wait new',
+        ]);
+        // Listed, but malformed and therefore not among the devices.
+        expect(place([sensor('new_1')], [known('old')], new Set(['old_1', 'new_1']))).to.deep.equal(['new wait new']);
+        expect(placeGroups(groupDevices([sensor('new_1')]), [known('old')], undefined).map(p => p.kind)).to.deep.equal([
+            'wait',
+        ]);
+    });
+
+    it('accepts the model of any part', () => {
+        const parts = [
+            device('rel_1', 'electricalSensor', { serialNumber: 'S1', model: 'generic' }, rel),
+            device('rel_2', 'outlet', { serialNumber: 'S1', model: 'M1' }, rel),
+        ];
+        expect(place(parts, [known('old')])).to.deep.equal(['rel takeover old']);
     });
 });

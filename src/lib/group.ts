@@ -77,6 +77,94 @@ export function groupDevices(devices: readonly HubDevice[]): DeviceGroup[] {
     return [...groups.values()];
 }
 
+/** A device object as an earlier run or snapshot left it. */
+export interface KnownDevice {
+    /** Object ID below `devices`; stays when the device is paired again. */
+    oid: string;
+    /** Group ID on the hub, from `native.id`. */
+    id: string;
+    /** From `native.serialNumber`, '' when unknown. */
+    serial: string;
+    /** From `native.model`, '' when unknown. */
+    model: string;
+}
+
+/** The object a group belongs to. */
+export interface Placement {
+    /** Device group. */
+    group: DeviceGroup;
+    /** Object ID below `devices`. */
+    oid: string;
+    /**
+     * `known`: has this object already. `new`: needs a new one. `takeover`: was paired again and
+     * continues the object of its earlier hub ID. `wait`: may have been paired again, but the hub still
+     * lists the earlier device or its answer does not prove that it is gone.
+     */
+    kind: 'known' | 'new' | 'takeover' | 'wait';
+}
+
+/**
+ * Serial number of the product, '' when the hub sends none or the parts disagree.
+ *
+ * @param group Device group.
+ */
+export function groupSerial(group: DeviceGroup): string {
+    const serials = new Set(group.members.map(member => infoValues(member).serialNumber).filter(Boolean));
+    return serials.size === 1 ? ([...serials][0] ?? '') : '';
+}
+
+/**
+ * Whether one of the parts reports this model; false for an unknown model.
+ *
+ * @param group Device group.
+ * @param model Model name.
+ */
+export function hasModel(group: DeviceGroup, model: string): boolean {
+    return model !== '' && group.members.some(member => infoValues(member).model === model);
+}
+
+/**
+ * Finds the object of every group. A device gets a new hub ID when it is paired again; its serial
+ * number and model then lead to the earlier object. Serial numbers need not be unique (the relays of
+ * some products share one), so nothing is taken over unless exactly one device and one object match.
+ *
+ * @param groups Groups of one snapshot.
+ * @param known Existing device objects.
+ * @param listed Raw IDs in the snapshot; undefined when it cannot prove that a device is gone.
+ */
+export function placeGroups(
+    groups: readonly DeviceGroup[],
+    known: readonly KnownDevice[],
+    listed: ReadonlySet<string> | undefined,
+): Placement[] {
+    const present = new Set(groups.map(group => group.id));
+    for (const id of listed ?? []) {
+        present.add(id).add(productId(id));
+    }
+    const placed = groups.map((group): Placement => {
+        const own = objectId(group.id);
+        const matches = known.filter(object => object.id === group.id);
+        const match = matches.find(object => object.oid === own) ?? matches[0];
+        return { group, oid: match?.oid ?? own, kind: match ? 'known' : 'new' };
+    });
+    const unknown = placed.filter(({ kind }) => kind === 'new');
+    return placed.map(placement => {
+        const serial = groupSerial(placement.group);
+        if (placement.kind !== 'new' || !serial) {
+            return placement;
+        }
+        const objects = known.filter(object => object.serial === serial && hasModel(placement.group, object.model));
+        if (objects.length !== 1) {
+            return placement;
+        }
+        const [{ oid, id, model }] = objects;
+        if (unknown.some(o => o !== placement && groupSerial(o.group) === serial && hasModel(o.group, model))) {
+            return placement;
+        }
+        return !listed || present.has(id) ? { ...placement, kind: 'wait' } : { ...placement, oid, kind: 'takeover' };
+    });
+}
+
 // The hub numbers the parts `<relation ID>_<n>`, not always from 1 and not without gaps.
 function suffix(group: DeviceGroup, member: HubDevice): string {
     const prefix = `${group.id}_`;

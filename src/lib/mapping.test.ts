@@ -336,8 +336,13 @@ describe('infoValues', () => {
             room: 'Kitchen',
             lastSeen: '2026-12-08T08:42:15.000Z',
             otaStatus: 'upToDate',
+            serialNumber: 'ABC123',
         });
         expect(infoValues(device(ID.motion))).to.deep.include({ room: null, otaStatus: null });
+        for (const serialNumber of [undefined, null, '', '  ', 7, {}]) {
+            const parsed = { ...device(ID.motion), attributes: { serialNumber } };
+            expect(infoValues(parsed).serialNumber, JSON.stringify(serialNumber)).to.equal(null);
+        }
     });
 });
 

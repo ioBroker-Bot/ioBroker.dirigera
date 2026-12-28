@@ -77,7 +77,7 @@
         "removeDeletedDevices": {
             "type": "checkbox",
             "label": "Delete objects of removed devices",
-            "help": "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.",
+            "help": "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable. Turn this off before you pair a device with the hub again, or its objects may be lost.",
             "newLine": true,
             "xs": 12,
             "sm": 12,

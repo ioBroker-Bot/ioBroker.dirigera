@@ -9,5 +9,5 @@
     "Pair with hub": "Associer au hub",
     "Paired": "Associé",
     "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Appuyez sur « Associer au hub », puis, dans les 60 secondes, sur le bouton d'action situé sous le hub. Enregistrez ensuite les paramètres.",
-    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "Lorsque vous retirez un appareil du hub alors que l'adaptateur est connecté, ses objets sont supprimés, y compris les réglages comme l'historique et la pièce. Désactivé : ils sont conservés et marqués comme injoignables."
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable. Turn this off before you pair a device with the hub again, or its objects may be lost.": "Lorsque vous retirez un appareil du hub alors que l'adaptateur est connecté, ses objets sont supprimés, y compris les réglages comme l'historique et la pièce. Désactivé : ils sont conservés et marqués comme injoignables. Désactivez cette option avant d'associer à nouveau un appareil au hub, sinon ses objets risquent d'être perdus."
 }

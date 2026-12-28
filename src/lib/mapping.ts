@@ -639,6 +639,10 @@ export const INFO_STATES: readonly StateDef[] = [
         key: 'otaStatus',
         common: { name: 'Firmware update status', type: 'string', role: 'text', read: true, write: false },
     },
+    {
+        key: 'serialNumber',
+        common: { name: 'Serial number', type: 'string', role: 'info.serial', read: true, write: false },
+    },
 ];
 
 /**
@@ -654,6 +658,7 @@ export function infoValues(device: HubDevice): Record<string, string | null> {
         room: text(device.room),
         lastSeen: text(device.lastSeen),
         otaStatus: text(device.attributes.otaStatus),
+        serialNumber: text(cleanName(device.attributes.serialNumber).trim()),
     };
 }
 

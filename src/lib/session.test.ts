@@ -99,6 +99,8 @@ describe('HubSession', () => {
     let removals: string[][];
     let logs: Record<'debug' | 'info' | 'warn' | 'error', string[]>;
     let known: boolean;
+    /** Snapshots that ask for another read. */
+    let unsettled: number;
     let applyGate: (() => Promise<void>) | undefined;
 
     beforeEach(() => {
@@ -113,6 +115,7 @@ describe('HubSession', () => {
         removals = [];
         logs = { debug: [], info: [], warn: [], error: [] };
         known = true;
+        unsettled = 0;
         applyGate = undefined;
         const host: SessionHost = {
             timers,
@@ -126,7 +129,7 @@ describe('HubSession', () => {
             sync: (_home, removed) => {
                 removals.push([...removed]);
                 order.push('sync');
-                return Promise.resolve();
+                return Promise.resolve(unsettled-- > 0);
             },
             apply: async (event: AppliedEvent) => {
                 const gate = applyGate;
@@ -183,6 +186,16 @@ describe('HubSession', () => {
             read.resolve(HOME);
             await clock.tickAsync(0);
             expect(order).to.deep.equal(['sync', 'sync', 'apply {"isOn":true}']);
+        });
+
+        it('reads the hub again while a snapshot is not settled, also the first one', async () => {
+            unsettled = 2;
+            await session.start();
+            expect(client.count('home')).to.equal(1);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS);
+            expect(client.count('home')).to.equal(2);
+            await clock.tickAsync(RELOAD_DEBOUNCE_MS * 5);
+            expect(client.count('home')).to.equal(3);
         });
 
         it('passes a removed device to the next snapshot only, once for repeated events', async () => {

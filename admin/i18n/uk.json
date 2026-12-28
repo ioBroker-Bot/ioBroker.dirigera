@@ -9,5 +9,5 @@
     "Pair with hub": "З’єднати з хабом",
     "Paired": "З’єднано",
     "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "Натисніть «З’єднати з хабом», а потім протягом 60 секунд натисніть кнопку дії на нижній частині хаба. Після цього збережіть налаштування.",
-    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "Якщо видалити пристрій із хаба, поки адаптер підключено, його об’єкти видаляються разом із налаштуваннями, як-от історія та кімната. Вимкнено: вони зберігаються й позначаються як недоступні."
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable. Turn this off before you pair a device with the hub again, or its objects may be lost.": "Якщо видалити пристрій із хаба, поки адаптер підключено, його об’єкти видаляються разом із налаштуваннями, як-от історія та кімната. Вимкнено: вони зберігаються й позначаються як недоступні. Вимкніть цей параметр перед повторним сполученням пристрою з хабом, інакше його об’єкти можуть бути втрачені."
 }

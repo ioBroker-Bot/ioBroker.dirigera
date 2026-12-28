@@ -6,8 +6,11 @@ import {
     groupInfo,
     groupName,
     groupReachable,
+    groupSerial,
     groupValues,
+    hasModel,
     layout,
+    placeGroups,
     productId,
     type DeviceGroup,
 } from './lib/group';
@@ -30,6 +33,10 @@ import { languageOf, text, type Lang, type TextKey } from './lib/texts';
 const DISCOVERY_MS = 10_000;
 /** The library retries the token request for 60 s; give it a little more. */
 const PAIR_DEADLINE_MS = 70_000;
+/** Further hub reads before a device that shares its serial number with a listed one gets its own objects. */
+const PAIRED_AGAIN_CHECKS = 3;
+
+const asText = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 class Dirigera extends utils.Adapter {
     private session: HubSession | undefined;
@@ -39,6 +46,8 @@ class Dirigera extends utils.Adapter {
     private readonly objectIds = new Map<string, string>();
     /** Object ID → state paths whose objects exist. */
     private readonly created = new Map<string, Set<string>>();
+    /** Group ID of a device that may have been paired again → hub reads that did not settle it. */
+    private waiting = new Map<string, number>();
     /** Scene object ID → raw scene ID. */
     private readonly scenes = new Map<string, string>();
     /** State IDs subscribed for commands. */
@@ -186,15 +195,35 @@ class Dirigera extends utils.Adapter {
         }
     }
 
-    private async sync(home: HubHome, removed: ReadonlySet<string>): Promise<void> {
+    private async sync(home: HubHome, removed: ReadonlySet<string>): Promise<boolean> {
         if (home.skipped > 0) {
             this.log.debug(`Skipped ${home.skipped} malformed entries in the hub answer.`);
         }
         await this.setObjectNotExistsAsync('devices', { type: 'folder', common: { name: 'Devices' }, native: {} });
         await this.setObjectNotExistsAsync('scenes', { type: 'folder', common: { name: 'Scenes' }, native: {} });
         const present = new Set<string>();
-        for (const group of groupDevices(home.devices)) {
-            const oid = objectId(group.id);
+        const waiting = new Map<string, number>();
+        const known = (await this.deviceObjects()).map(({ oid, native }) => ({
+            oid,
+            id: asText(native.id),
+            serial: asText(native.serialNumber),
+            model: asText(native.model),
+        }));
+        for (const { group, oid, kind } of placeGroups(groupDevices(home.devices), known, home.listed)) {
+            if (kind === 'wait') {
+                const reads = (this.waiting.get(group.id) ?? 0) + 1;
+                if (reads <= PAIRED_AGAIN_CHECKS) {
+                    waiting.set(group.id, reads);
+                    this.log.debug(
+                        `Device ${group.id} has the serial number of a known device. Reading the hub again.`,
+                    );
+                    continue;
+                }
+            }
+            if (kind === 'takeover') {
+                this.forgetHubIds(oid);
+                this.log.info(`Device "${groupName(group)}" was paired again. It keeps its objects in devices.${oid}.`);
+            }
             present.add(oid);
             this.devices.set(oid, group);
             for (const member of group.members) {
@@ -209,6 +238,7 @@ class Dirigera extends utils.Adapter {
                 }
             }
         }
+        this.waiting = waiting;
         await this.deleteRemoved(home, removed, present);
         await this.markMissing(present);
         const gone = new Set(this.scenes.keys());
@@ -236,6 +266,24 @@ class Dirigera extends utils.Adapter {
             this.log.info(
                 `Scene ${oid} is no longer on the hub. Its objects are kept; delete scenes.${oid} by hand if it is gone for good.`,
             );
+        }
+        return waiting.size > 0;
+    }
+
+    /** Device objects of this instance, also of devices the hub no longer lists. */
+    private async deviceObjects(): Promise<{ oid: string; native: Record<string, unknown> }[]> {
+        const prefix = `${this.namespace}.devices.`;
+        const view = await this.getObjectViewAsync('system', 'device', { startkey: prefix, endkey: `${prefix}\u9999` });
+        return view.rows
+            .map(row => ({ oid: row.id.slice(prefix.length), native: row.value?.native ?? {} }))
+            .filter(({ oid }) => oid && !oid.includes('.'));
+    }
+
+    private forgetHubIds(oid: string): void {
+        for (const [raw, target] of this.objectIds) {
+            if (target === oid) {
+                this.objectIds.delete(raw);
+            }
         }
     }
 
@@ -305,11 +353,7 @@ class Dirigera extends utils.Adapter {
         for (const stateId of [...this.subscribed].filter(s => s.startsWith(`${base}.`))) {
             await this.unsubscribe(stateId);
         }
-        for (const [raw, target] of this.objectIds) {
-            if (target === oid) {
-                this.objectIds.delete(raw);
-            }
-        }
+        this.forgetHubIds(oid);
         this.devices.delete(oid);
         this.created.delete(oid);
         return undefined;
@@ -323,14 +367,9 @@ class Dirigera extends utils.Adapter {
 
     // Devices this instance knows (in memory or as objects) but the hub no longer lists: unreachable, not deleted here.
     private async markMissing(present: Set<string>): Promise<void> {
-        const prefix = `${this.namespace}.devices.`;
         const known = new Set(this.devices.keys());
-        const view = await this.getObjectViewAsync('system', 'device', { startkey: prefix, endkey: `${prefix}\u9999` });
-        for (const row of view.rows) {
-            const oid = row.id.slice(prefix.length);
-            if (oid && !oid.includes('.')) {
-                known.add(oid);
-            }
+        for (const { oid } of await this.deviceObjects()) {
+            known.add(oid);
         }
         for (const oid of known) {
             if (present.has(oid)) {
@@ -381,6 +420,7 @@ class Dirigera extends utils.Adapter {
         });
         await this.migrateDevice(base);
         await this.updateName(base, name);
+        await this.updateIdentity(base, group);
         await this.setObjectNotExistsAsync(`${base}.info`, {
             type: 'channel',
             common: { name: 'Information' },
@@ -442,6 +482,22 @@ class Dirigera extends utils.Adapter {
         const existing = await this.getObjectAsync(id);
         if (existing && existing.common.name !== name) {
             await this.extendObjectAsync(id, { common: { name } });
+        }
+    }
+
+    // What finds the object again: the current hub ID, and serial number and model for the next pairing.
+    // A value the hub does not send at the moment is kept, and so is a model that one of the parts has.
+    private async updateIdentity(base: string, group: DeviceGroup): Promise<void> {
+        const native = (await this.getObjectAsync(base))?.native ?? {};
+        const serialNumber = groupSerial(group) || native.serialNumber;
+        const model = hasModel(group, asText(native.model)) ? native.model : (groupInfo(group).model ?? native.model);
+        const changed = Object.fromEntries(
+            Object.entries({ id: group.id, serialNumber, model }).filter(
+                ([key, value]) => value !== undefined && value !== native[key],
+            ),
+        );
+        if (Object.keys(changed).length > 0) {
+            await this.extendObjectAsync(base, { native: changed });
         }
     }
 

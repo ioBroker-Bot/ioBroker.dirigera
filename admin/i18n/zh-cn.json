@@ -9,5 +9,5 @@
     "Pair with hub": "与网关配对",
     "Paired": "已配对",
     "Press \"Pair with hub\", then press the action button on the underside of the hub within 60 seconds. Save the settings afterwards.": "按“与网关配对”，然后在 60 秒内按下网关底部的操作按钮。之后保存设置。",
-    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable.": "在适配器已连接时从网关移除设备，其对象将被删除，包括历史记录和房间等设置。关闭时：对象会保留并标记为不可达。"
+    "When you remove a device from the hub while the adapter is connected, its objects are deleted, including settings such as history and room. Off: they are kept and marked as unreachable. Turn this off before you pair a device with the hub again, or its objects may be lost.": "在适配器已连接时从网关移除设备，其对象将被删除，包括历史记录和房间等设置。关闭时：对象会保留并标记为不可达。将设备重新与网关配对之前，请先关闭此选项，否则其对象可能会丢失。"
 }
