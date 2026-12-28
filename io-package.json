@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "dirigera",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "news": {
+            "0.5.0": {
+                "en": "Breaking: the object IDs of all devices no longer end in a number such as _1\nThe old objects of these devices are deleted, including settings such as history and room; scripts, aliases and visualizations need the new IDs\nA device that is paired with the hub again is recognized by its serial number and keeps its objects, including history and room\nNew state with the serial number of the device",
+                "de": "Inkompatible Änderung: Die Objekt-IDs aller Geräte enden nicht mehr mit einer Nummer wie _1\nDie alten Objekte dieser Geräte werden gelöscht, samt Einstellungen wie Historie und Raum; Skripte, Aliase und Visualisierungen brauchen die neuen IDs\nEin Gerät, das neu mit dem Hub gekoppelt wird, wird an seiner Seriennummer erkannt und behält seine Objekte, samt Historie und Raum\nNeuer Datenpunkt mit der Seriennummer des Geräts",
+                "ru": "Несовместимое изменение: ID объектов всех устройств больше не заканчиваются номером, например _1\nСтарые объекты этих устройств удаляются вместе с настройками, такими как история и комната; в скриптах, псевдонимах и визуализациях нужно указать новые ID\nУстройство, повторно сопряжённое с хабом, распознаётся по серийному номеру и сохраняет свои объекты, включая историю и комнату\nНовое состояние с серийным номером устройства",
+                "pt": "Alteração incompatível: os IDs de objeto de todos os dispositivos já não terminam num número como _1\nOs objetos antigos destes dispositivos são eliminados, incluindo configurações como histórico e divisão; os scripts, os aliases e as visualizações precisam dos novos IDs\nUm dispositivo emparelhado novamente com o hub é reconhecido pelo número de série e mantém os seus objetos, incluindo histórico e divisão\nNovo estado com o número de série do dispositivo",
+                "nl": "Incompatibele wijziging: de object-ID's van alle apparaten eindigen niet meer op een nummer zoals _1\nDe oude objecten van deze apparaten worden verwijderd, inclusief instellingen zoals geschiedenis en kamer; scripts, aliassen en visualisaties hebben de nieuwe ID's nodig\nEen apparaat dat opnieuw met de hub wordt gekoppeld, wordt herkend aan zijn serienummer en behoudt zijn objecten, inclusief geschiedenis en kamer\nNieuwe state met het serienummer van het apparaat",
+                "fr": "Changement incompatible : les ID d'objet de tous les appareils ne se terminent plus par un numéro tel que _1\nLes anciens objets de ces appareils sont supprimés, y compris les réglages tels que l'historique et la pièce ; les scripts, les alias et les visualisations ont besoin des nouveaux ID\nUn appareil associé à nouveau au hub est reconnu grâce à son numéro de série et conserve ses objets, y compris l'historique et la pièce\nNouvel état contenant le numéro de série de l'appareil",
+                "it": "Modifica incompatibile: gli ID oggetto di tutti i dispositivi non terminano più con un numero come _1\nI vecchi oggetti di questi dispositivi vengono eliminati, incluse impostazioni come cronologia e stanza; script, alias e visualizzazioni richiedono i nuovi ID\nUn dispositivo associato di nuovo all'hub viene riconosciuto dal numero di serie e mantiene i suoi oggetti, incluse cronologia e stanza\nNuovo stato con il numero di serie del dispositivo",
+                "es": "Cambio incompatible: los ID de objeto de todos los dispositivos ya no terminan en un número como _1\nLos objetos antiguos de estos dispositivos se eliminan, incluidos ajustes como el historial y la habitación; los scripts, alias y visualizaciones necesitan los nuevos ID\nUn dispositivo que se vuelve a vincular con el hub se reconoce por su número de serie y conserva sus objetos, incluidos el historial y la habitación\nNuevo estado con el número de serie del dispositivo",
+                "pl": "Niezgodna zmiana: identyfikatory obiektów wszystkich urządzeń nie kończą się już numerem takim jak _1\nStare obiekty tych urządzeń są usuwane wraz z ustawieniami, takimi jak historia i pokój; skrypty, aliasy i wizualizacje wymagają nowych identyfikatorów\nUrządzenie ponownie sparowane z hubem jest rozpoznawane po numerze seryjnym i zachowuje swoje obiekty, w tym historię i pokój\nNowy stan z numerem seryjnym urządzenia",
+                "uk": "Несумісна зміна: ID об’єктів усіх пристроїв більше не закінчуються номером, як-от _1\nСтарі об’єкти цих пристроїв видаляються разом із налаштуваннями, як-от історія та кімната; у скриптах, псевдонімах і візуалізаціях потрібно вказати нові ID\nПристрій, повторно сполучений із хабом, розпізнається за серійним номером і зберігає свої об’єкти, зокрема історію та кімнату\nНовий стан із серійним номером пристрою",
+                "zh-cn": "不兼容的更改：所有设备的对象 ID 不再以 _1 之类的编号结尾\n这些设备的旧对象将被删除，包括历史记录和房间等设置；脚本、别名和可视化需要使用新的 ID\n与网关重新配对的设备会通过序列号识别，并保留其对象，包括历史记录和房间\n新增包含设备序列号的状态"
+            },
             "0.4.0": {
                 "en": "\"Find hub\" prefers the IPv4 address of the hub and takes an IPv6 address only when the hub reports no other\nThe diagnostics file has a short hash in place of each serial number, to find out whether a device keeps its number when it is paired again\nREADME: advantages over connecting the hub through Matter",
                 "de": "„Hub suchen“ bevorzugt die IPv4-Adresse des Hubs und nimmt eine IPv6-Adresse nur, wenn der Hub keine andere meldet\nDie Diagnosedatei enthält statt jeder Seriennummer einen kurzen Hash, um herauszufinden, ob ein Gerät seine Nummer beim erneuten Anlernen behält\nREADME: Vorteile gegenüber der Anbindung des Hubs über Matter",
@@ -80,19 +93,6 @@
                 "pl": "Sprawdzania certyfikatu huba nie można już wyłączyć spoza adaptera\nWskazówki w ustawieniach instancji zajmują pełną szerokość na ekranie każdego rozmiaru\nUstawienia instancji i ich komunikaty są poprawnie przetłumaczone na wszystkie jedenaście języków panelu admin\nIdentyfikatory huba z wielkimi literami otrzymują identyfikatory obiektów pisane małymi literami, więc żadne dwa nie różnią się tylko wielkością liter",
                 "uk": "Перевірку сертифіката хаба більше не можна вимкнути ззовні адаптера\nПідказки в налаштуваннях екземпляра займають усю ширину на екрані будь-якого розміру\nНалаштування екземпляра та їхні повідомлення правильно перекладено всіма одинадцятьма мовами адмінки\nID хаба з великими літерами отримують ID об’єктів у нижньому регістрі, тож жодні два ID не відрізняються лише регістром",
                 "zh-cn": "无法再从适配器外部关闭网关证书检查\n实例设置中的提示在任何屏幕尺寸下都使用全宽\n实例设置及其消息已正确翻译为全部十一种管理界面语言\n含大写字母的网关 ID 会得到小写的对象 ID，因此不会有两个 ID 仅大小写不同"
-            },
-            "0.1.0": {
-                "en": "Initial release",
-                "de": "Erste Version",
-                "ru": "Первоначальный релиз",
-                "pt": "Versão inicial",
-                "nl": "Eerste uitgave",
-                "fr": "Première sortie",
-                "it": "Prima versione",
-                "es": "Versión inicial",
-                "pl": "Pierwsze wydanie",
-                "uk": "Початковий випуск",
-                "zh-cn": "初始版本"
             }
         },
         "titleLang": {

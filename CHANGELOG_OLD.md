@@ -1,5 +1,9 @@
 # Older changes
 
+## 0.1.2 (2026-12-09)
+
+- (typhosj) The device state `isReachable` is replaced by `unreachable` (true when the hub cannot reach the device), with the role the type detector expects; existing objects are converted on start
+
 ## 0.1.1 (2026-12-09)
 
 - (typhosj) The hub certificate check can no longer be turned off from outside the adapter
