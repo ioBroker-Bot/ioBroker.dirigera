@@ -77,9 +77,20 @@ export function groupDevices(devices: readonly HubDevice[]): DeviceGroup[] {
     return [...groups.values()];
 }
 
+/**
+ * Object ID of a device that has no objects yet: the device type in front, so that equal devices are
+ * next to each other in the object list. The type has no `_`, so two devices never get the same ID.
+ *
+ * @param group Device group.
+ */
+export function newObjectId(group: DeviceGroup): string {
+    const type = group.members[0].deviceType.replace(/[^A-Za-z0-9]/g, '');
+    return type ? `${type}_${objectId(group.id)}` : objectId(group.id);
+}
+
 /** A device object as an earlier run or snapshot left it. */
 export interface KnownDevice {
-    /** Object ID below `devices`; stays when the device is paired again. */
+    /** Object ID below `devices`; never changes. Up to 0.5.0 without the device type. */
     oid: string;
     /** Group ID on the hub, from `native.id`. */
     id: string;
@@ -142,10 +153,9 @@ export function placeGroups(
         present.add(id).add(productId(id));
     }
     const placed = groups.map((group): Placement => {
-        const own = objectId(group.id);
         const matches = known.filter(object => object.id === group.id);
-        const match = matches.find(object => object.oid === own) ?? matches[0];
-        return { group, oid: match?.oid ?? own, kind: match ? 'known' : 'new' };
+        const match = matches.find(object => object.oid === objectId(group.id)) ?? matches[0];
+        return { group, oid: match?.oid ?? newObjectId(group), kind: match ? 'known' : 'new' };
     });
     const unknown = placed.filter(({ kind }) => kind === 'new');
     return placed.map(placement => {

@@ -67,6 +67,13 @@ BILRESA, has `devices.<id>.part1.lastPress` and `devices.<id>.part2.lastPress`.
 The STYRBAR has one `lastPress` for all four buttons: the hub reports that a button was pressed, but
 not which one.
 
+The `<id>` of a new device is its type and its ID on the hub, for example `waterSensor_<hub ID>`, so
+devices of the same type are next to each other in the object list. Devices created by version 0.5.0 or
+older keep their ID without the type. To change a device to the new ID, stop the instance, delete the
+device below `dirigera.0.devices` and start the instance again; the device stays paired with the hub.
+This also deletes its settings such as history and room, and scripts, aliases and visualizations need the
+new ID.
+
 Devices removed from the hub are not deleted by default: `unreachable` turns true. Delete their
 objects by hand if they are gone for good, or turn on **Delete objects of removed devices** in the
 instance settings. The adapter then deletes the objects of a device, including settings such as
@@ -101,6 +108,11 @@ kWh, and which remotes report button presses.
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+
+### **WORK IN PROGRESS**
+
+- (typhosj) The object ID of a new device starts with the device type, for example `waterSensor_`; existing devices keep their ID (suggested in the forum)
+- (typhosj) Temperatures are rounded to two decimals (reported in the forum)
 
 ### 0.5.0 (2026-12-28)
 

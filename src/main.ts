@@ -224,6 +224,13 @@ class Dirigera extends utils.Adapter {
                 this.forgetHubIds(oid);
                 this.log.info(`Device "${groupName(group)}" was paired again. It keeps its objects in devices.${oid}.`);
             }
+            for (const member of group.members) {
+                const before = this.objectIds.get(member.id);
+                // The user deleted the objects while the adapter was running.
+                if (before && before !== oid && !known.some(object => object.oid === before)) {
+                    await this.forgetDevice(before);
+                }
+            }
             present.add(oid);
             this.devices.set(oid, group);
             for (const member of group.members) {
@@ -299,7 +306,12 @@ class Dirigera extends utils.Adapter {
             return;
         }
         for (const id of removed) {
-            const oid = this.objectIds.get(id) ?? objectId(productId(id));
+            const oid =
+                this.objectIds.get(id) ??
+                (await this.deviceObjects()).find(({ native }) => native.id === productId(id))?.oid;
+            if (!oid) {
+                continue;
+            }
             const group = this.devices.get(oid);
             // A product stays as long as the hub lists any of its parts.
             if (home.listed.has(id) || present.has(oid) || group?.members.some(part => home.listed?.has(part.id))) {
@@ -350,13 +362,17 @@ class Dirigera extends utils.Adapter {
         for (const target of plan.ids) {
             await this.delObjectAsync(target);
         }
-        for (const stateId of [...this.subscribed].filter(s => s.startsWith(`${base}.`))) {
+        await this.forgetDevice(oid);
+        return undefined;
+    }
+
+    private async forgetDevice(oid: string): Promise<void> {
+        for (const stateId of [...this.subscribed].filter(s => s.startsWith(`devices.${oid}.`))) {
             await this.unsubscribe(stateId);
         }
         this.forgetHubIds(oid);
         this.devices.delete(oid);
         this.created.delete(oid);
-        return undefined;
     }
 
     private async unsubscribe(stateId: string): Promise<void> {

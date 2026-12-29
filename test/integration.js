@@ -14,8 +14,12 @@ const ENV = '0b1e8c3a-1111-4c1d-9e2f-000000000005_1';
 const CONTROLLER = '0b1e8c3a-1111-4c1d-9e2f-00000000000c_1';
 const WATER = '0b1e8c3a-1111-4c1d-9e2f-000000000008_1';
 
-// Object ID of a hub device: without the number of the part.
-const oid = id => id.replace(/_\d+$/, '');
+const FIXTURE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home.json'), 'utf8'));
+
+// Hub ID without the number of the part: the object ID up to 0.5.0.
+const productId = id => id.replace(/_\d+$/, '');
+// Object ID of a new device from the fixture: device type and hub ID.
+const oid = id => `${FIXTURE.devices.find(d => d.id === id).deviceType}_${productId(id)}`;
 
 // The adapter process loads mock-hub-tls.js, which accepts the mock hub's self-signed certificate.
 const ADAPTER_ENV = {
@@ -116,15 +120,15 @@ tests.integration(path.join(__dirname, '..'), {
                 // A new device arrives: the adapter re-reads /home and creates it.
                 home.devices.push({ ...home.devices[0], id: 'new-device_1', attributes: { ...home.devices[0].attributes, customName: 'New lamp', serialNumber: 'NEW001' } });
                 hub.emit({ type: 'deviceAdded', data: { id: 'new-device_1' } });
-                await waitFor(() => getObject('dirigera.0.devices.new-device'), o => o && o.common.name === 'New lamp', 10_000);
+                await waitFor(() => getObject('dirigera.0.devices.light_new-device'), o => o && o.common.name === 'New lamp', 10_000);
 
                 // A device leaves the hub: its objects stay, unreachable turns true.
                 // The device object exists before its states are written: wait for the value.
-                await waitFor(() => getState('dirigera.0.devices.new-device.unreachable'), s => s && s.val === false && s.ack === true, 10_000);
+                await waitFor(() => getState('dirigera.0.devices.light_new-device.unreachable'), s => s && s.val === false && s.ack === true, 10_000);
                 home.devices = home.devices.filter(d => d.id !== 'new-device_1');
                 hub.emit({ type: 'deviceRemoved', data: { id: 'new-device_1' } });
-                await waitFor(() => getState('dirigera.0.devices.new-device.unreachable'), s => s && s.val === true && s.ack === true, 10_000);
-                expect(await getObject('dirigera.0.devices.new-device')).to.not.equal(null);
+                await waitFor(() => getState('dirigera.0.devices.light_new-device.unreachable'), s => s && s.val === true && s.ack === true, 10_000);
+                expect(await getObject('dirigera.0.devices.light_new-device')).to.not.equal(null);
 
                 const list = await call(harness.objects.getObjectList.bind(harness.objects), { startkey: 'dirigera.0.', endkey: 'dirigera.0.香' });
                 const dump = {};
@@ -156,6 +160,10 @@ tests.integration(path.join(__dirname, '..'), {
                 await harness.changeAdapterConfig('dirigera', {
                     native: { host: '127.0.0.1', token: TOKEN, removeDeletedDevices: true },
                 });
+                // Left the hub before this start, so the adapter knows it only from its object.
+                await call(harness.objects.setObject.bind(harness.objects), 'dirigera.0.devices.light_left', {
+                    type: 'device', common: { name: 'Left' }, native: { id: 'left', deviceType: 'light' },
+                });
                 await harness.startAdapterAndWait(false, ADAPTER_ENV);
                 const read = id => call(harness.states.getState.bind(harness.states), `dirigera.0.${id}`);
                 const object = id => call(harness.objects.getObject.bind(harness.objects), `dirigera.0.${id}`);
@@ -180,18 +188,21 @@ tests.integration(path.join(__dirname, '..'), {
                 remove('silent_1');
                 hub.emit({ type: 'deviceRemoved', data: { id: BLINDS } });
                 hub.emit({ type: 'deviceRemoved', data: { id: 'gone_1' } });
-                await waitFor(() => object('devices.gone'), o => !o, 10_000);
-                await unreachable('silent');
-                expect(await object('devices.gone.info')).to.equal(null);
-                expect(await object('devices.gone.lightLevel')).to.equal(null);
-                expect(await object('devices.gone.unreachable')).to.equal(null);
-                for (const id of ['silent', 'gone0', 'gone-b', oid(BLINDS), oid(WATER)]) {
+                await waitFor(() => object('devices.light_gone'), o => !o, 10_000);
+                await unreachable('light_silent');
+                expect(await object('devices.light_gone.info')).to.equal(null);
+                expect(await object('devices.light_gone.lightLevel')).to.equal(null);
+                expect(await object('devices.light_gone.unreachable')).to.equal(null);
+                for (const id of ['light_silent', 'light_gone0', 'light_gone-b', oid(BLINDS), oid(WATER)]) {
                     expect(await object(`devices.${id}`), id).to.not.equal(null);
                     expect(await object(`devices.${id}.unreachable`), id).to.not.equal(null);
                 }
 
+                hub.emit({ type: 'deviceRemoved', data: { id: 'left_1' } });
+                await waitFor(() => object('devices.light_left'), o => !o, 10_000);
+
                 // A protected object, the device itself or one below it, keeps the whole device.
-                const locked = ['devices.locked-a', 'devices.locked-b.lightLevel'];
+                const locked = ['devices.light_locked-a', 'devices.light_locked-b.lightLevel'];
                 for (const id of locked) {
                     const obj = await object(id);
                     obj.common.dontDelete = true;
@@ -201,7 +212,7 @@ tests.integration(path.join(__dirname, '..'), {
                     remove(`${id}_1`);
                     hub.emit({ type: 'deviceRemoved', data: { id: `${id}_1` } });
                 }
-                for (const id of ['locked-a', 'locked-b']) {
+                for (const id of ['light_locked-a', 'light_locked-b']) {
                     await unreachable(id);
                     for (const part of ['', '.info', '.isOn', '.lightLevel', '.unreachable']) {
                         expect(await object(`devices.${id}${part}`), id + part).to.not.equal(null);
@@ -211,8 +222,8 @@ tests.integration(path.join(__dirname, '..'), {
                 // Paired again: the objects come back and take commands.
                 home.devices.push({ ...home.devices[0], id: 'gone_1' });
                 hub.emit({ type: 'deviceAdded', data: { id: 'gone_1' } });
-                await waitFor(() => read('devices.gone.unreachable'), s => s && s.val === false, 10_000);
-                await call(harness.states.setState.bind(harness.states), 'dirigera.0.devices.gone.lightLevel', { val: 33, ack: false });
+                await waitFor(() => read('devices.light_gone.unreachable'), s => s && s.val === false, 10_000);
+                await call(harness.states.setState.bind(harness.states), 'dirigera.0.devices.light_gone.lightLevel', { val: 33, ack: false });
                 await waitFor(async () => hub.requests.some(r => r.method === 'PATCH' && r.url.includes('gone_1')), x => x, 10_000);
             });
         });
@@ -247,44 +258,56 @@ tests.integration(path.join(__dirname, '..'), {
                 await setObject('d-old', { type: 'device', common: { name: 'd' }, native: { id: 'd-old', deviceType: 'light' } });
                 await harness.startAdapterAndWait(false, ADAPTER_ENV);
                 await waitFor(() => read('info.connection'), s => s && s.val === true, 20_000);
-                expect(await object('c-new')).to.equal(null);
+                expect(await object('light_c-new')).to.equal(null);
                 expect((await read('devices.c-old.unreachable')).val).to.equal(false);
                 expect((await object('d-old')).native).to.deep.include({ id: 'd-old', serialNumber: 'SER-D', model: home.devices[0].attributes.model });
-                expect((await read('devices.a-old.info.serialNumber')).val).to.equal('SER-A');
+                expect((await read('devices.light_a-old.info.serialNumber')).val).to.equal('SER-A');
 
                 // A setting of the user must survive.
-                const level = await object('a-old.lightLevel');
+                const level = await object('light_a-old.lightLevel');
                 level.common.custom = { 'history.0': { enabled: true } };
-                await setObject('a-old.lightLevel', level);
+                await setObject('light_a-old.lightLevel', level);
 
                 // Replaced within one snapshot, removal reported.
                 home.devices = home.devices.filter(d => d.id !== 'a-old_1');
                 home.devices.push(lamp('a-new_1', 'SER-A'));
                 hub.emit({ type: 'deviceRemoved', data: { id: 'a-old_1' } });
                 hub.emit({ type: 'deviceAdded', data: { id: 'a-new_1' } });
-                await waitFor(() => object('a-old'), o => o && o.native.id === 'a-new', 10_000);
-                await waitFor(() => read('devices.a-old.unreachable'), s => s && s.val === false, 10_000);
-                expect(await object('a-new')).to.equal(null);
-                expect((await object('a-old.lightLevel')).common.custom).to.deep.equal({ 'history.0': { enabled: true } });
-                await call(harness.states.setState.bind(harness.states), 'dirigera.0.devices.a-old.lightLevel', { val: 33, ack: false });
-                await waitFor(() => read('devices.a-old.lightLevel'), s => s && s.val === 33 && s.ack === true, 10_000);
+                await waitFor(() => object('light_a-old'), o => o && o.native.id === 'a-new', 10_000);
+                await waitFor(() => read('devices.light_a-old.unreachable'), s => s && s.val === false, 10_000);
+                expect(await object('light_a-new')).to.equal(null);
+                expect((await object('light_a-old.lightLevel')).common.custom).to.deep.equal({ 'history.0': { enabled: true } });
+                await call(harness.states.setState.bind(harness.states), 'dirigera.0.devices.light_a-old.lightLevel', { val: 33, ack: false });
+                await waitFor(() => read('devices.light_a-old.lightLevel'), s => s && s.val === 33 && s.ack === true, 10_000);
                 expect(hub.requests.filter(r => r.method === 'PATCH').map(r => r.url.split('/').pop())).to.deep.equal(['a-new_1']);
 
                 // Both listed for a moment: no second device is created.
                 home.devices.push(lamp('b-new_1', 'SER-B'));
                 hub.emit({ type: 'deviceAdded', data: { id: 'b-new_1' } });
                 await sleep(3_000);
-                expect(await object('b-new')).to.equal(null);
+                expect(await object('light_b-new')).to.equal(null);
                 home.devices = home.devices.filter(d => d.id !== 'b-old_1');
                 hub.emit({ type: 'deviceRemoved', data: { id: 'b-old_1' } });
-                await waitFor(() => object('b-old'), o => o && o.native.id === 'b-new', 10_000);
-                expect(await object('b-new')).to.equal(null);
+                await waitFor(() => object('light_b-old'), o => o && o.native.id === 'b-new', 10_000);
+                expect(await object('light_b-new')).to.equal(null);
 
                 // Both listed for good: two devices that share a number.
                 home.devices.push(lamp('d-new_1', 'SER-D'));
                 hub.emit({ type: 'deviceAdded', data: { id: 'd-new_1' } });
-                await waitFor(() => object('d-new'), o => o && o.native.id === 'd-new', 20_000);
+                await waitFor(() => object('light_d-new'), o => o && o.native.id === 'd-new', 20_000);
                 expect((await object('d-old')).native.id).to.equal('d-old');
+
+                // The user deletes the objects to get the ID with the type, while the adapter runs.
+                const base = 'dirigera.0.devices.c-old';
+                const below = await call(harness.objects.getObjectList.bind(harness.objects), { startkey: `${base}.`, endkey: `${base}.香` });
+                for (const id of [...below.rows.map(row => row.id), base]) {
+                    await call(harness.objects.delObject.bind(harness.objects), id);
+                }
+                hub.emit({ type: 'deviceAdded', data: { id: 'c-new_1' } });
+                await waitFor(() => read('devices.light_c-new.unreachable'), s => s && s.val === false, 10_000);
+                await sleep(2_000);
+                expect(await object('c-old')).to.equal(null);
+                expect(await object('c-old.unreachable')).to.equal(null);
             });
         });
 
@@ -328,22 +351,23 @@ tests.integration(path.join(__dirname, '..'), {
                     await setObject(id, { type: 'device', common: { name: id, dontDelete: id === 'kept_1' }, native: { id } });
                     await setObject(`${id}.isOn`, { type: 'state', common: { name: 'On', type: 'boolean', role: 'switch', read: true, write: true }, native: {} });
                 }
-                // A state that has to move because two parts have it.
+                // A state that has to move because two parts have it, below an object without the type in its ID.
+                await setObject('relay', { type: 'device', common: { name: 'Relay' }, native: { id: 'relay' } });
                 await setObject('relay.isOn', { type: 'state', common: { name: 'On', type: 'boolean', role: 'switch', read: true, write: true }, native: {} });
                 await harness.startAdapterAndWait(false, ADAPTER_ENV);
                 await waitFor(() => read('info.connection'), s => s && s.val === true, 20_000);
 
-                expect((await object('plug')).common.name).to.equal('Washer');
-                expect((await read('devices.plug.currentActivePower')).val).to.equal(5);
+                expect((await object('outlet_plug')).common.name).to.equal('Washer');
+                expect((await read('devices.outlet_plug.currentActivePower')).val).to.equal(5);
                 for (const id of ['plug_1', 'plug_1.isOn', 'plug_2', 'relay.isOn', 'single_1', 'single_1.isOn']) {
                     expect(await object(id), id).to.equal(null);
                 }
-                for (const id of ['plug_9', 'plug_9.isOn', 'kept', 'kept_1', 'kept_1.isOn', 'relay.part2', 'single', 'single.isOn']) {
+                for (const id of ['plug_9', 'plug_9.isOn', 'outlet_kept', 'kept_1', 'kept_1.isOn', 'relay.part2', 'outlet_single', 'outlet_single.isOn']) {
                     expect(await object(id), id).to.not.equal(null);
                 }
 
-                await write('plug.isOn', true);
-                await waitFor(() => read('devices.plug.isOn'), s => s && s.val === true && s.ack === true, 10_000);
+                await write('outlet_plug.isOn', true);
+                await waitFor(() => read('devices.outlet_plug.isOn'), s => s && s.val === true && s.ack === true, 10_000);
                 await write('relay.part2.isOn', true);
                 await waitFor(() => read('devices.relay.part2.isOn'), s => s && s.val === true && s.ack === true, 10_000);
                 expect((await read('devices.relay.part1.isOn')).val).to.equal(false);
@@ -351,10 +375,10 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(patched).to.deep.equal(['plug_1', 'relay_2']);
 
                 hub.emit({ type: 'deviceStateChanged', data: { id: 'plug_2', attributes: { currentActivePower: 9 } } });
-                await waitFor(() => read('devices.plug.currentActivePower'), s => s && s.val === 9, 10_000);
+                await waitFor(() => read('devices.outlet_plug.currentActivePower'), s => s && s.val === 9, 10_000);
                 hub.emit({ type: 'remotePressEvent', data: { id: 'remote_2', clickPattern: 'longPress' } });
-                await waitFor(() => read('devices.remote.part2.lastPress'), s => s && s.val === 'longPress', 10_000);
-                expect(await read('devices.remote.part1.lastPress')).to.equal(null);
+                await waitFor(() => read('devices.shortcutController_remote.part2.lastPress'), s => s && s.val === 'longPress', 10_000);
+                expect(await read('devices.shortcutController_remote.part1.lastPress')).to.equal(null);
 
                 // Object dump with joined products, for checkObjectStructure.
                 const list = await call(harness.objects.getObjectList.bind(harness.objects), { startkey: 'dirigera.0.', endkey: 'dirigera.0.香' });
@@ -364,13 +388,13 @@ tests.integration(path.join(__dirname, '..'), {
                 home.devices = home.devices.filter(d => d.id !== 'plug_2');
                 hub.emit({ type: 'deviceRemoved', data: { id: 'plug_2' } });
                 await sleep(8_000);
-                expect(await object('plug')).to.not.equal(null);
+                expect(await object('outlet_plug')).to.not.equal(null);
                 // The hub reports only one of the parts, but lists none.
                 home.devices = home.devices.filter(d => d.relationId !== 'relay');
                 hub.emit({ type: 'deviceRemoved', data: { id: 'relay_2' } });
                 await waitFor(() => object('relay'), o => !o, 10_000);
                 expect(await object('relay.part1.isOn')).to.equal(null);
-                expect(await object('remote')).to.not.equal(null);
+                expect(await object('shortcutController_remote')).to.not.equal(null);
             });
         });
 
@@ -442,12 +466,13 @@ tests.integration(path.join(__dirname, '..'), {
                 // no longer lists, last seen reachable and already unreachable, and one still on the hub.
                 const ghost = 'dirigera.0.devices.ghost_1';
                 const gone = 'dirigera.0.devices.ghost_2';
-                const light = `dirigera.0.devices.${oid(LIGHT)}`;
+                // ID without the type, as up to 0.5.0: the device keeps it.
+                const light = `dirigera.0.devices.${productId(LIGHT)}`;
                 for (const [id, reachable] of [[ghost, true], [gone, false], [light, true]]) {
                     await call(harness.objects.setObject.bind(harness.objects), id, {
                         type: 'device',
                         common: { name: 'Old', statusStates: { onlineId: `${id}.isReachable` } },
-                        native: {},
+                        native: id === light ? { id: productId(LIGHT) } : {},
                     });
                     await call(harness.objects.setObject.bind(harness.objects), `${id}.isReachable`, {
                         type: 'state',
