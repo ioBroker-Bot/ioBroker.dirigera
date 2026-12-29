@@ -109,7 +109,7 @@ kWh, and which remotes report button presses.
     ### **WORK IN PROGRESS**
 -->
 
-### **WORK IN PROGRESS**
+### 0.6.0 (2026-12-29)
 
 - (typhosj) The object ID of a new device starts with the device type, for example `waterSensor_`; existing devices keep their ID (suggested in the forum)
 - (typhosj) Temperatures are rounded to two decimals (reported in the forum)
@@ -137,10 +137,6 @@ kWh, and which remotes report button presses.
 
 - (typhosj) New option, off by default: delete the objects of a device when it is removed from the hub (#13)
 - (typhosj) The settings page says where to find the diagnostics file, and the message after creating it is shorter (#12)
-
-### 0.1.3 (2026-12-20)
-
-- (typhosj) Every button event from the hub is written to the debug log with its full content, to find out how remotes with several buttons can be told apart (#5)
 
 Older changes: [CHANGELOG_OLD.md](CHANGELOG_OLD.md)
 

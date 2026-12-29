@@ -1,5 +1,9 @@
 # Older changes
 
+## 0.1.3 (2026-12-20)
+
+- (typhosj) Every button event from the hub is written to the debug log with its full content, to find out how remotes with several buttons can be told apart (#5)
+
 ## 0.1.2 (2026-12-09)
 
 - (typhosj) The device state `isReachable` is replaced by `unreachable` (true when the hub cannot reach the device), with the role the type detector expects; existing objects are converted on start
