@@ -245,6 +245,25 @@ describe('stateDefs', () => {
         expect(defs.motorState).to.equal(undefined);
     });
 
+    it('rounds the temperature to two decimals', () => {
+        const read = (value: unknown): unknown =>
+            stateValues('environmentSensor', { currentTemperature: value }).get('currentTemperature');
+        const cases = [
+            [21.48999977, 21.49],
+            [21.5, 21.5],
+            [21, 21],
+            [0, 0],
+            [-3.14159265, -3.14],
+            [1e300, 1e300],
+        ];
+        for (const [raw, rounded] of cases) {
+            expect(read(raw), String(raw)).to.equal(rounded);
+        }
+        for (const raw of [NaN, Infinity, null, undefined, '21.5', {}]) {
+            expect(read(raw), `${typeof raw} ${JSON.stringify(raw)}`).to.equal(undefined);
+        }
+    });
+
     it('maps sensors and never the Matter pairing secrets', () => {
         const env = defsByKey(ID.environment);
         expect(env.currentTemperature).to.deep.include({ role: 'value.temperature', unit: '°C' });

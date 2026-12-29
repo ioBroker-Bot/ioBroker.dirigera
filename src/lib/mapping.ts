@@ -427,6 +427,11 @@ export const ATTRIBUTES: readonly AttributeSpec[] = [
         name: 'Temperature',
         readRole: 'value.temperature',
         unit: '°C',
+        // The hub sends up to eight decimals.
+        toState: (value: unknown): Scalar | undefined => {
+            const n = finite(value);
+            return n === undefined ? undefined : Number(n.toFixed(2));
+        },
     },
     {
         key: 'currentRH',
